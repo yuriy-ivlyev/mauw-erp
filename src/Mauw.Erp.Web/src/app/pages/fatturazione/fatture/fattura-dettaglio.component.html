@@ -12,7 +12,7 @@
   </div>
 
   <ng-container *ngIf="invoice as currentInvoice">
-    <header class="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 bg-white p-4">
+    <header class="flex flex-col gap-3 rounded-xl border border-slate-200 bg-white p-4">
       <div>
         <p class="mb-1 text-xs font-bold uppercase tracking-wider text-slate-500">
           Dettaglio fattura ·
@@ -22,58 +22,71 @@
         </p>
         <p *ngIf="currentInvoice.isOrderUnderAdjustment" role="status" data-testid="invoice-adjustment-badge"
           class="mb-1 inline-block rounded-full border border-amber-300 bg-amber-50 px-2 py-0.5 text-xs font-bold text-amber-800">Rettifica in corso dall'ordine correlato</p>
-        <h1 class="m-0 text-2xl font-bold">{{ currentInvoice.invoiceNumber }}</h1>
-        <div class="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-sm text-slate-600">
-          <span>{{ currentInvoice.contactName }}</span>
-          <a [routerLink]="['/anagrafiche', currentInvoice.contactId]"
-            [queryParams]="{ tab: 'statement' }"
-            [attr.aria-label]="'Apri l’estratto conto di ' + currentInvoice.contactName"
-            class="inline-flex items-center gap-1 font-semibold text-blue-700 underline hover:text-blue-900">
-            <svg aria-hidden="true" focusable="false" class="h-4 w-4" viewBox="0 0 24 24"
-              fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-              <path d="M4 4h16v16H4z" />
-              <path d="M8 8h8M8 12h8M8 16h4" />
-            </svg>
-            Estratto Conto Cliente
-          </a>
-          <span>Data: {{ currentInvoice.invoiceDate | date:'dd/MM/yyyy' }}</span>
+        <div class="flex flex-wrap items-start gap-x-6 gap-y-3">
+          <h1 class="m-0 text-2xl font-bold leading-8">{{ currentInvoice.invoiceNumber }}</h1>
+          <div class="flex flex-col">
+            <strong class="text-2xl leading-8 text-slate-700">
+              {{ currentInvoice.invoiceDate | date:'dd/MM/yyyy' }}
+            </strong>
+            <span class="text-xs text-slate-500">Data</span>
+          </div>
+          <div class="flex flex-col">
+            <strong class="text-2xl leading-8 text-slate-900">
+              {{ currentInvoice.grossTotal | currency:'EUR':'symbol':'1.2-2':'it-IT' }}
+            </strong>
+            <span class="text-xs text-slate-500">Totale fattura</span>
+          </div>
+          <div class="ml-auto text-right">
+            <span class="text-2xl font-semibold leading-8 text-slate-700">
+              {{ currentInvoice.contactName }}
+            </span>
+          </div>
         </div>
       </div>
-      <div class="flex flex-wrap items-center justify-end gap-2">
-        <div class="grid text-right text-sm text-slate-500">
-          <span>Totale fattura</span>
-          <strong class="text-xl text-slate-900">{{ currentInvoice.grossTotal | currency:'EUR':'symbol':'1.2-2':'it-IT' }}</strong>
+      <div class="flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 pt-3">
+        <div class="flex flex-wrap items-center gap-2">
+          <a *ngIf="currentInvoice.orderId" [routerLink]="['/ordini', currentInvoice.orderId]"
+            [queryParams]="{ returnTo: currentUrl }" [attr.aria-label]="'Apri ordine ' + (relatedOrder?.orderNumber || currentInvoice.orderId)"
+            [title]="'Apri ordine ' + (relatedOrder?.orderNumber || currentInvoice.orderId)"
+            class="inline-flex h-10 items-center gap-2 rounded-lg border border-blue-200 bg-blue-50 px-3 text-sm font-semibold text-blue-800 hover:bg-blue-100">
+            ORD
+            <svg aria-hidden="true" focusable="false" class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M7 17 17 7M8 7h9v9" />
+            </svg>
+          </a>
+          <a *ngFor="let ddt of relatedDdts" [routerLink]="['/ddt', ddt.id]"
+            [queryParams]="{ returnTo: currentUrl }" [attr.aria-label]="'Apri DDT ' + ddt.ddtNumber"
+            [title]="'Apri DDT ' + ddt.ddtNumber"
+            class="inline-flex h-10 items-center gap-2 rounded-lg border border-green-200 bg-green-50 px-3 text-sm font-semibold text-green-800 hover:bg-green-100">
+            DDT
+            <svg aria-hidden="true" focusable="false" class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M7 17 17 7M8 7h9v9" />
+            </svg>
+          </a>
+          <button *ngIf="canIssueCreditNote" type="button" (click)="openCreditNoteModal()"
+            [disabled]="loadingCreditNoteWarehouses"
+            class="inline-flex h-10 items-center gap-2 rounded-lg bg-green-700 px-3 text-sm font-semibold text-white hover:bg-green-800 disabled:opacity-50">
+            {{ loadingCreditNoteWarehouses ? 'Caricamento…' : 'Emetti Nota di Credito' }}
+          </button>
+          <button type="button" (click)="downloadPdf()" [disabled]="downloadingPdf"
+            class="inline-flex h-10 items-center gap-2 rounded-lg bg-slate-700 px-3 text-sm font-semibold text-white hover:bg-slate-800 disabled:opacity-50">
+            {{ downloadingPdf ? '…' : 'PDF' }}
+            <svg aria-hidden="true" focusable="false" class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M12 3v12m0 0 4-4m-4 4-4-4M5 19h14" />
+            </svg>
+          </button>
         </div>
-        <a *ngIf="currentInvoice.orderId" [routerLink]="['/ordini', currentInvoice.orderId]"
-          [queryParams]="{ returnTo: currentUrl }" [attr.aria-label]="'Apri ordine ' + (relatedOrder?.orderNumber || currentInvoice.orderId)"
-          [title]="'Apri ordine ' + (relatedOrder?.orderNumber || currentInvoice.orderId)"
-          class="inline-flex h-10 items-center gap-2 rounded-lg border border-blue-200 bg-blue-50 px-3 text-sm font-semibold text-blue-800 hover:bg-blue-100">
-          ORD
-          <svg aria-hidden="true" focusable="false" class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-            <path d="M7 17 17 7M8 7h9v9" />
+        <a [routerLink]="['/anagrafiche', currentInvoice.contactId]"
+          [queryParams]="{ tab: 'statement' }"
+          [attr.aria-label]="'Apri l’estratto conto di ' + currentInvoice.contactName"
+          class="ml-auto inline-flex h-10 items-center gap-2 rounded-lg border border-blue-200 bg-blue-50 px-3 text-sm font-semibold text-blue-800 hover:bg-blue-100">
+          <svg aria-hidden="true" focusable="false" class="h-4 w-4" viewBox="0 0 24 24"
+            fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M4 4h16v16H4z" />
+            <path d="M8 8h8M8 12h8M8 16h4" />
           </svg>
+          Estratto conto
         </a>
-        <a *ngFor="let ddt of relatedDdts" [routerLink]="['/ddt', ddt.id]"
-          [queryParams]="{ returnTo: currentUrl }" [attr.aria-label]="'Apri DDT ' + ddt.ddtNumber"
-          [title]="'Apri DDT ' + ddt.ddtNumber"
-          class="inline-flex h-10 items-center gap-2 rounded-lg border border-green-200 bg-green-50 px-3 text-sm font-semibold text-green-800 hover:bg-green-100">
-          DDT
-          <svg aria-hidden="true" focusable="false" class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-            <path d="M7 17 17 7M8 7h9v9" />
-          </svg>
-        </a>
-        <button *ngIf="canIssueCreditNote" type="button" (click)="openCreditNoteModal()"
-          [disabled]="loadingCreditNoteWarehouses"
-          class="inline-flex h-10 items-center gap-2 rounded-lg bg-green-700 px-3 text-sm font-semibold text-white hover:bg-green-800 disabled:opacity-50">
-          {{ loadingCreditNoteWarehouses ? 'Caricamento…' : 'Emetti Nota di Credito' }}
-        </button>
-        <button type="button" (click)="downloadPdf()" [disabled]="downloadingPdf"
-          class="inline-flex h-10 items-center gap-2 rounded-lg bg-slate-700 px-3 text-sm font-semibold text-white hover:bg-slate-800 disabled:opacity-50">
-          {{ downloadingPdf ? '…' : 'PDF' }}
-          <svg aria-hidden="true" focusable="false" class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-            <path d="M12 3v12m0 0 4-4m-4 4-4-4M5 19h14" />
-          </svg>
-        </button>
       </div>
       <p *ngIf="loadingRelatedDocuments" role="status" class="w-full text-right text-xs text-slate-500">
         Caricamento documenti collegati…

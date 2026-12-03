@@ -12,6 +12,69 @@ public sealed class CreditNoteService(
     IUnitOfWork unitOfWork,
     ItalianAccountingCalculator accountingCalculator) : ICreditNoteService
 {
+    public async Task<OperationResult<PagedResult<CreditNoteListItemDto>>> GetAllAsync(
+        int page = 1,
+        int pageSize = 20,
+        string? search = null,
+        string? sdiStatus = null,
+        DateOnly? dateFrom = null,
+        DateOnly? dateTo = null,
+        string? sortBy = null,
+        bool sortDescending = true,
+        CancellationToken cancellationToken = default)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        if (page < 1 || pageSize is < 1 or > 100)
+            return OperationResult<PagedResult<CreditNoteListItemDto>>.Fail(
+                "La pagina deve essere positiva e la dimensione pagina compresa tra 1 e 100.");
+        if (dateFrom.HasValue && dateTo.HasValue && dateFrom.Value > dateTo.Value)
+            return OperationResult<PagedResult<CreditNoteListItemDto>>.Fail(
+                "La data iniziale non può essere successiva alla data finale.");
+
+        SdiStatus? parsedSdiStatus = null;
+        if (!string.IsNullOrWhiteSpace(sdiStatus))
+        {
+            if (!Enum.TryParse<SdiStatus>(sdiStatus.Trim(), true, out var parsed) || !Enum.IsDefined(parsed))
+                return OperationResult<PagedResult<CreditNoteListItemDto>>.Fail(
+                    $"Stato SDI non valido: '{sdiStatus}'.");
+            parsedSdiStatus = parsed;
+        }
+
+        var normalizedSortBy = string.IsNullOrWhiteSpace(sortBy) ? "creditNoteDate" : sortBy.Trim();
+        var supportedSortFields = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
+        {
+            "creditNoteNumber", "relatedInvoiceNumber", "contactName", "reason", "sdiStatus",
+            "taxableTotal", "vatTotal", "grossTotal", "remainingCredit", "creditNoteDate"
+        };
+        if (!supportedSortFields.Contains(normalizedSortBy))
+            return OperationResult<PagedResult<CreditNoteListItemDto>>.Fail(
+                $"Campo di ordinamento non valido: '{sortBy}'.");
+
+        var (notes, total) = await unitOfWork.CreditNotes.GetPagedAsync(
+            search, page, pageSize, parsedSdiStatus, dateFrom, dateTo,
+            normalizedSortBy, sortDescending, cancellationToken);
+        var items = notes.Select(note => new CreditNoteListItemDto(
+            note.Id,
+            note.CreditNoteNumber,
+            note.CreditNoteDate,
+            note.InvoiceId,
+            note.RelatedInvoiceNumber ?? note.Invoice.InvoiceNumber,
+            note.RelatedInvoiceDate ?? note.Invoice.InvoiceDate,
+            note.Invoice.ContactId,
+            note.Invoice.Contact.BusinessName,
+            note.TaxableTotal,
+            note.VatTotal,
+            note.GrossTotal,
+            note.Reason,
+            note.SdiStatus.ToString(),
+            note.AllocatedAmount,
+            note.RemainingCredit))
+            .ToList();
+
+        return OperationResult<PagedResult<CreditNoteListItemDto>>.Ok(
+            new PagedResult<CreditNoteListItemDto>(items, page, pageSize, total));
+    }
+
     public async Task<OperationResult<List<CreditNoteAvailableCreditDto>>> GetAvailableForContactAsync(
         Guid contactId,
         CancellationToken cancellationToken = default)

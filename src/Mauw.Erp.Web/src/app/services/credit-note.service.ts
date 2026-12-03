@@ -1,10 +1,12 @@
 import { Injectable } from '@angular/core';
-import { HttpClient } from '@angular/common/http';
+import { HttpClient, HttpParams } from '@angular/common/http';
 import { Observable } from 'rxjs';
 import { environment } from '../../environments/environment';
 import {
   CreditNoteIssued,
   CreditNoteDetail,
+  CreditNoteListParams,
+  CreditNotePagedResult,
   CreditNotePreview,
   CreditNoteSummary,
   CreateCreditNoteRequest,
@@ -17,6 +19,19 @@ export class CreditNoteService {
   private readonly contactsBase = `${environment.apiUrl}/v1/contacts`;
 
   constructor(private readonly http: HttpClient) {}
+
+  getList(filters: CreditNoteListParams): Observable<CreditNotePagedResult> {
+    let params = new HttpParams()
+      .set('page', String(filters.page))
+      .set('pageSize', String(filters.pageSize))
+      .set('sortBy', filters.sortBy ?? 'creditNoteDate')
+      .set('sortDescending', String(filters.sortDescending ?? true));
+    if (filters.search?.trim()) params = params.set('search', filters.search.trim());
+    if (filters.sdiStatus) params = params.set('sdiStatus', filters.sdiStatus);
+    if (filters.dateFrom) params = params.set('dateFrom', filters.dateFrom);
+    if (filters.dateTo) params = params.set('dateTo', filters.dateTo);
+    return this.http.get<CreditNotePagedResult>(this.base, { params });
+  }
 
   previewCreditNote(request: CreateCreditNoteRequest): Observable<CreditNotePreview> {
     return this.http.post<CreditNotePreview>(`${this.base}/preview`, request);

@@ -278,3 +278,58 @@ describe('BancoCassaComponent navigation after generation', () => {
     expect(navigateAfter('invoice', ['Sales'])).toEqual(['/fatturazione/fatture']);
   });
 });
+
+describe('BancoCassaComponent invoice generation', () => {
+  it('finalizes the cash order and generates its invoice from the completed order', () => {
+    TestBed.resetTestingModule();
+    const orderId = 'cash-order-id';
+    const contact = { id: 'contact-id', businessName: 'Cliente', vatNumber: '', defaultDiscountRate: 0 };
+    const state = {
+      sessionId: orderId, sessionCode: 'CASSA-1', cart: [cartItem()],
+      selectedContact: contact, documentNumber: ''
+    };
+    const api = jasmine.createSpyObj<ApiService>('ApiService', ['get', 'post']);
+    api.get.and.returnValue(of({ items: [] }) as never);
+    api.post.and.returnValue(of({ id: 'invoice-id' }) as never);
+    const sessionService = {
+      snapshot: state,
+      state$: of(state),
+      pricing$: of({ pending: false, error: null }),
+      preview$: of({ data: null, error: null }),
+      canSubmit: true,
+      prepareEmission: jasmine.createSpy('prepareEmission').and.returnValue(
+        of({ contactId: contact.id, documentNumber: '', items: [] })
+      ),
+      clearSession: jasmine.createSpy('clearSession')
+    };
+    const navigate = jasmine.createSpy('navigate');
+
+    TestBed.configureTestingModule({
+      imports: [BancoCassaComponent],
+      providers: [
+        { provide: ApiService, useValue: api },
+        { provide: ProductService, useValue: {} },
+        { provide: Router, useValue: { navigate } },
+        { provide: AuthService, useValue: { hasRole: () => true } },
+        { provide: PriceListService, useValue: { getAll: () => of([]) } },
+        { provide: CassaSessionService, useValue: sessionService }
+      ]
+    });
+
+    const fixture = TestBed.createComponent(BancoCassaComponent);
+    fixture.detectChanges();
+    fixture.componentInstance.generateDocument('invoice');
+
+    expect(api.post.calls.allArgs().map(([endpoint]) => endpoint)).toEqual([
+      `v1/orders/${orderId}/finalize-cash-sale`,
+      `v1/invoices/from-order/${orderId}`
+    ]);
+    expect(api.post.calls.argsFor(0)[1]).toEqual({
+      paymentMethod: 'Contanti',
+      transactionDetails: null
+    });
+    expect(sessionService.prepareEmission).toHaveBeenCalled();
+    expect(sessionService.clearSession).toHaveBeenCalled();
+    expect(navigate).toHaveBeenCalledWith(['/fatturazione/fatture']);
+  });
+});

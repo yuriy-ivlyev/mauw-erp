@@ -318,6 +318,38 @@ L'applicazione è disponibile su `https://localhost:5019` (o sulla porta
 configurata con `HTTPS_PORT`). Il Compose espone il sito tramite il reverse
 proxy HTTPS; API e frontend restano sulla rete Docker.
 
+### Modifiche Angular con ricaricamento automatico
+
+Se API e dipendenze non sono già in esecuzione, avvia lo stack usando le
+immagini esistenti:
+
+```powershell
+.\scripts\dev-up.ps1 -Target none
+```
+
+Poi, da PowerShell, esegui:
+
+```powershell
+.\scripts\dev-web.ps1
+```
+
+In VS Code puoi avviare direttamente la configurazione **Angular: debug Chrome
+con hot reload** dal pannello Esegui e debug.
+
+Il frontend viene servito da `ng serve` in un container Node con la cartella
+Angular montata in lettura/scrittura. Al primo avvio viene installato `node_modules`;
+le modifiche successive aggiornano il browser senza ricostruire l'immagine web.
+Vengono sostituiti solo i container `web` e `proxy`; API e database restano
+invariati. Apri lo stesso URL HTTPS del Compose (`https://localhost:5019`, o
+la porta `HTTPS_PORT` configurata). Per i log Angular:
+
+```powershell
+docker compose -f docker-compose.yml -f docker-compose.dev.yml logs -f web
+```
+
+Per tornare al frontend statico di produzione, ricostruisci solo il servizio
+web con `.\scripts\dev-up.ps1 -Target web`.
+
 ## 🎯 Layout
 
 ### Admin Layout (`admin-layout.component.ts`)

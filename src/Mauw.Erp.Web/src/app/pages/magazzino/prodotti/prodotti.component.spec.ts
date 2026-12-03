@@ -50,7 +50,7 @@ describe('ProdottiComponent stored selling prices', () => {
   beforeEach(() => {
     service = jasmine.createSpyObj<ProductService>('ProductService',
       ['getProducts', 'getProductVariants', 'getColors', 'getSizes', 'getCategories', 'getCollections', 'getMaterials',
-        'createProduct', 'updateProduct', 'createProductVariant', 'updateProductVariant']);
+        'createProduct', 'updateProduct', 'deleteProduct', 'createProductVariant', 'updateProductVariant']);
     formulaService = jasmine.createSpyObj<PriceFormulaService>('PriceFormulaService', ['calculate']);
     roles = ['Admin'];
     auth = {
@@ -66,6 +66,7 @@ describe('ProdottiComponent stored selling prices', () => {
     service.getMaterials.and.returnValue(of([]));
     service.createProduct.and.returnValue(of(product));
     service.updateProduct.and.returnValue(of(product));
+    service.deleteProduct.and.returnValue(of(void 0));
     service.createProductVariant.and.returnValue(of(variant));
     service.updateProductVariant.and.returnValue(of(variant));
     formulaService.calculate.and.returnValue(of(calculation));
@@ -371,21 +372,21 @@ describe('ProdottiComponent stored selling prices', () => {
         TestBed.resetTestingModule();
         const fixture = await render(role);
         const html: HTMLElement = fixture.nativeElement;
-        expect(html.textContent).withContext(role).toContain('Prezzo Acquisto');
+        expect(html.textContent).withContext(role).toContain('Costo acquisto');
         expect(html.querySelector('th[appSortHeader="purchaseCost"]'))
           .withContext(role).not.toBeNull();
         expect(html.querySelector('tbody tr td:nth-child(6)')?.textContent).withContext(role).toContain('€10.00');
         fixture.componentInstance.editProduct(product);
         fixture.componentInstance.activeTab = 'variants';
         fixture.detectChanges();
-        expect(html.textContent).withContext(role).toContain('Costo Acquisto');
+        expect(html.textContent).withContext(role).toContain('Costo acquisto');
         expect(html.textContent).withContext(role).toContain('Acquisto: €10.00');
         fixture.componentInstance.startEditVariant(variant);
         fixture.detectChanges();
         expect(html.querySelector('[aria-label="Costo acquisto variante"]')).withContext(role).not.toBeNull();
         fixture.componentInstance.activeTab = 'details';
         fixture.detectChanges();
-        expect(html.textContent).withContext(role).toContain('Prezzo Base Fornitore');
+        expect(html.textContent).withContext(role).toContain('Prezzo base fornitore');
         fixture.destroy();
       }
     });
@@ -393,17 +394,17 @@ describe('ProdottiComponent stored selling prices', () => {
     it('hides every cost from Warehouse when costs are null and nothing crashes', async () => {
       const fixture = await render('Warehouse', redactedProduct);
       const html: HTMLElement = fixture.nativeElement;
-      expect(html.textContent).not.toContain('Prezzo Acquisto');
+      expect(html.textContent).not.toContain('Costo acquisto');
       expect(html.querySelector('th[appSortHeader="purchaseCost"]')).toBeNull();
       expect(html.textContent).toContain('Vendita netta');
       expect(html.textContent).not.toMatch(/\bnull\b|NaN|€undefined/);
       fixture.componentInstance.editProduct(redactedProduct);
       fixture.detectChanges();
-      expect(html.textContent).not.toContain('Prezzo Base Fornitore');
+      expect(html.textContent).not.toContain('Prezzo base fornitore');
       fixture.componentInstance.activeTab = 'variants';
       fixture.detectChanges();
       const headers = Array.from(html.querySelectorAll('thead th')).map(th => th.textContent?.trim());
-      expect(headers).not.toContain('Costo Acquisto');
+      expect(headers).not.toContain('Costo acquisto');
       expect(headers).toContain('Prezzo vendita');
       expect(html.textContent).not.toContain('Acquisto:');
       expect(html.textContent).toContain('Vendita netta: €18.12345678');
@@ -420,11 +421,11 @@ describe('ProdottiComponent stored selling prices', () => {
       const html: HTMLElement = fixture.nativeElement;
       fixture.componentInstance.openNewProductModal();
       fixture.detectChanges();
-      expect(html.textContent).toContain('Prezzo Base Fornitore *');
+      expect(html.textContent).toContain('Prezzo base fornitore *');
       fixture.componentInstance.editProduct(redactedProduct);
       fixture.componentInstance.activeTab = 'variants';
       fixture.detectChanges();
-      expect(html.textContent).toContain('Costo Acquisto *');
+      expect(html.textContent).toContain('Costo acquisto *');
       fixture.destroy();
     });
 
@@ -497,4 +498,30 @@ describe('ProdottiComponent stored selling prices', () => {
       expect(component.costLabel(10)).toBe('€10.00');
     });
   });
+
+    it('requires explicit confirmation before deleting a product from the list', async () => {
+      await TestBed.configureTestingModule({
+        imports: [ProdottiComponent], providers: providers()
+      }).compileComponents();
+      const fixture = TestBed.createComponent(ProdottiComponent);
+      fixture.detectChanges();
+      await fixture.whenStable();
+      fixture.detectChanges();
+
+      const deleteButton: HTMLButtonElement = fixture.nativeElement.querySelector(
+        'button[aria-label="Elimina prodotto Articolo"]'
+      );
+      expect(deleteButton).not.toBeNull();
+      deleteButton.click();
+      fixture.detectChanges();
+      expect(fixture.componentInstance.confirmDeleteId).toBe(product.id);
+      expect(service.deleteProduct).not.toHaveBeenCalled();
+
+      const confirmButton: HTMLButtonElement = fixture.nativeElement.querySelector('app-confirm-delete-modal button');
+      expect(confirmButton).not.toBeNull();
+      confirmButton.click();
+      fixture.detectChanges();
+      expect(service.deleteProduct).toHaveBeenCalledOnceWith(product.id);
+      fixture.destroy();
+    });
 });

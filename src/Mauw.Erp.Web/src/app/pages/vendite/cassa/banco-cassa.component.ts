@@ -487,6 +487,7 @@ export class BancoCassaComponent implements OnInit, OnDestroy {
   // Generation
   generating: 'cash-sale' | 'ddt' | 'invoice' | null = null;
   generateError: string | null = null;
+  private completedCashOrderIdForInvoice: string | null = null;
 
   // Session management
   currentSessionCode: string | null = null;
@@ -885,16 +886,44 @@ export class BancoCassaComponent implements OnInit, OnDestroy {
     this.generating = type;
     this.generateError = null;
 
+    if (type === 'invoice' && this.completedCashOrderIdForInvoice) {
+      this.generateInvoiceFromCompletedCashOrder(this.completedCashOrderIdForInvoice);
+      return;
+    }
+
     this.sessionService.prepareEmission().subscribe({
       next: saved => {
         this.currentSessionCode = this.sessionService.snapshot.sessionCode;
-        const endpoint = type === 'ddt' ? 'v1/ddts' : 'v1/invoices';
+        if (type === 'invoice') {
+          const orderId = this.sessionService.snapshot.sessionId;
+          if (!orderId) {
+            this.generateError = 'La sessione cassa non è stata salvata correttamente.';
+            this.generating = null;
+            return;
+          }
+
+          this.api.post<OrderFulfillmentResult>(
+            `v1/orders/${orderId}/finalize-cash-sale`,
+            { paymentMethod: this.paymentMethod, transactionDetails: null }
+          ).subscribe({
+            next: () => {
+              this.completedCashOrderIdForInvoice = orderId;
+              this.generateInvoiceFromCompletedCashOrder(orderId);
+            },
+            error: error => {
+              this.generateError = priceError(error);
+              this.generating = null;
+            }
+          });
+          return;
+        }
+
         const body = {
           contactId: saved.contactId,
-          ...(type === 'ddt' ? { ddtNumber: saved.documentNumber || undefined } : {})
+          ddtNumber: saved.documentNumber || undefined
         };
-        this.api.post<{ id: string }>(endpoint, body).subscribe({
-          next: document => this.addItemsAndNavigate(type, document.id, saved.items),
+        this.api.post<{ id: string }>('v1/ddts', body).subscribe({
+          next: document => this.addItemsAndNavigate('ddt', document.id, saved.items),
           error: error => { this.generateError = priceError(error); this.generating = null; }
         });
       },
@@ -906,8 +935,8 @@ export class BancoCassaComponent implements OnInit, OnDestroy {
     });
   }
 
-  private addItemsAndNavigate(type: 'ddt' | 'invoice', docId: string, requests: CassaEmissionItem[]): void {
-    const endpoint = type === 'ddt' ? `v1/ddts/${docId}/items` : `v1/invoices/${docId}/items`;
+  private addItemsAndNavigate(type: 'ddt', docId: string, requests: CassaEmissionItem[]): void {
+    const endpoint = `v1/ddts/${docId}/items`;
 
     const sendNext = (idx: number) => {
       if (idx >= requests.length) {
@@ -923,7 +952,7 @@ export class BancoCassaComponent implements OnInit, OnDestroy {
     sendNext(0);
   }
 
-  private recordStockMovements(docRef: string, type: 'ddt' | 'invoice'): void {
+  private recordStockMovements(docRef: string, type: 'ddt'): void {
     if (!this.defaultWarehouseId) {
       this.finalizeAfterGeneration(type);
       return;
@@ -949,6 +978,19 @@ export class BancoCassaComponent implements OnInit, OnDestroy {
       });
     };
     sendMovement(0);
+  }
+
+  private generateInvoiceFromCompletedCashOrder(orderId: string): void {
+    this.api.post<{ id: string }>(`v1/invoices/from-order/${orderId}`, {}).subscribe({
+      next: () => {
+        this.completedCashOrderIdForInvoice = null;
+        this.finalizeAfterGeneration('invoice');
+      },
+      error: error => {
+        this.generateError = `Vendita completata, ma fattura non generata: ${priceError(error)}`;
+        this.generating = null;
+      }
+    });
   }
 
   private finalizeAfterGeneration(type: 'ddt' | 'invoice'): void {

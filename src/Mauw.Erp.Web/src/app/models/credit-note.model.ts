@@ -31,6 +31,35 @@ export interface CreditNoteSummary {
   remainingCredit?: number;
 }
 
+export interface CreditNoteListItem extends CreditNoteSummary {
+  invoiceId: string;
+  relatedInvoiceNumber: string;
+  relatedInvoiceDate: string;
+  contactId: string;
+  contactName: string;
+  allocatedAmount: number;
+  remainingCredit: number;
+}
+
+export interface CreditNotePagedResult {
+  items: CreditNoteListItem[];
+  pageNumber: number;
+  pageSize: number;
+  totalCount: number;
+  totalPages: number;
+}
+
+export interface CreditNoteListParams {
+  page: number;
+  pageSize: number;
+  search?: string;
+  sdiStatus?: string;
+  dateFrom?: string;
+  dateTo?: string;
+  sortBy?: string;
+  sortDescending?: boolean;
+}
+
 export interface AvailableCreditNote {
   id: string;
   creditNoteNumber: string;

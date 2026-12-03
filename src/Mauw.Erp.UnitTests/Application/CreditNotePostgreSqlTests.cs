@@ -247,6 +247,52 @@ public sealed class CreditNotePostgreSqlTests(PostgreSqlContainerFixture postgre
         Assert.Single(await verify.CreditNotes.ToListAsync());
     }
 
+    [Fact]
+    public async Task ListsCreditNotesByNumberAndSdiDateFiltersWithRelatedInvoiceAndContact()
+    {
+        var database = postgres.CreateDatabase();
+        var seed = await SeedInvoiceAsync(database, transmitted: true, [new(2m, 10m, 22m)]);
+        CreditNoteSummaryDto issued;
+
+        await using (var issueDb = database.CreateDbContext())
+        {
+            var result = await CreateHandler(issueDb).Handle(
+                new CreateCreditNoteCommand(Request(seed, [(seed.InvoiceItemIds[0], 1m)])),
+                CancellationToken.None);
+
+            Assert.True(result.Success, result.Error);
+            issued = result.Data!.CreditNote;
+        }
+
+        await using var listDb = database.CreateDbContext();
+        var service = new CreditNoteService(
+            new UnitOfWork(listDb, new MemoryCache(new MemoryCacheOptions())),
+            new ItalianAccountingCalculator());
+        var date = DateOnly.FromDateTime(issued.CreditNoteDate);
+        var resultPage = await service.GetAllAsync(
+            page: 1,
+            pageSize: 10,
+            search: issued.CreditNoteNumber,
+            sdiStatus: "nottransmitted",
+            dateFrom: date,
+            dateTo: date,
+            sortBy: "creditNoteNumber");
+
+        Assert.True(resultPage.Success, resultPage.Error);
+        var item = Assert.Single(resultPage.Data!.Items);
+        Assert.Equal(issued.Id, item.Id);
+        Assert.Equal(seed.InvoiceId, item.InvoiceId);
+        Assert.StartsWith("FAT-", item.RelatedInvoiceNumber);
+        Assert.StartsWith("Cliente ", item.ContactName);
+        Assert.Equal("NotTransmitted", item.SdiStatus);
+        Assert.Equal(issued.GrossTotal, item.GrossTotal);
+        Assert.Equal(item.GrossTotal, item.RemainingCredit);
+        Assert.Equal(1, resultPage.Data.TotalCount);
+
+        var invalidStatus = await service.GetAllAsync(sdiStatus: "Unknown");
+        Assert.False(invalidStatus.Success);
+    }
+
     private static async Task<OperationResult<CreditNoteIssuedDto>> IssueAsync(
         PostgreSqlTestDatabase database,
         Seed seed)

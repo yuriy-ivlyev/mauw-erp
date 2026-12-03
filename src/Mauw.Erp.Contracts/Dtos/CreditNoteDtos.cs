@@ -12,6 +12,23 @@ public sealed record CreditNoteSummaryDto(
     decimal AllocatedAmount = 0.00m,
     decimal RemainingCredit = 0.00m);
 
+public sealed record CreditNoteListItemDto(
+    Guid Id,
+    string CreditNoteNumber,
+    DateTime CreditNoteDate,
+    Guid InvoiceId,
+    string RelatedInvoiceNumber,
+    DateTime RelatedInvoiceDate,
+    Guid ContactId,
+    string ContactName,
+    decimal TaxableTotal,
+    decimal VatTotal,
+    decimal GrossTotal,
+    string? Reason,
+    string SdiStatus,
+    decimal AllocatedAmount,
+    decimal RemainingCredit);
+
 public sealed record CreditNoteAvailableCreditDto(
     Guid Id,
     string CreditNoteNumber,

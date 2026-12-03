@@ -15,6 +15,10 @@ public static class CreditNoteEndpoints
             .WithName("CreditNotes")
             .RequireAuthorization(AppPolicies.Billing);
 
+        group.MapGet("/", GetCreditNotes)
+            .WithName("GetCreditNotes")
+            .WithSummary("Get a filtered and paginated list of credit notes");
+
         group.MapPost("/preview", Preview)
             .WithName("PreviewCreditNote")
             .WithSummary("Calculate the credit-note totals from an eligible invoice");
@@ -34,6 +38,26 @@ public static class CreditNoteEndpoints
         group.MapPost("/{id:guid}/transmit-sdi", TransmitCreditNoteToSdi)
             .WithName("TransmitCreditNoteToSdi")
             .WithSummary("Validate, archive and transmit a credit note to the SDI");
+    }
+
+    private static async Task<Results<Ok<PagedResult<CreditNoteListItemDto>>, BadRequest<string>>> GetCreditNotes(
+        ICreditNoteService creditNoteService,
+        int page = 1,
+        int pageSize = 20,
+        string? search = null,
+        string? sdiStatus = null,
+        DateOnly? dateFrom = null,
+        DateOnly? dateTo = null,
+        string? sortBy = null,
+        bool sortDescending = true,
+        CancellationToken cancellationToken = default)
+    {
+        var result = await creditNoteService.GetAllAsync(
+            page, pageSize, search, sdiStatus, dateFrom, dateTo, sortBy, sortDescending, cancellationToken);
+        if (!result.Success)
+            return TypedResults.BadRequest(result.Error ?? "Impossibile caricare le note di credito.");
+
+        return TypedResults.Ok(result.Data!);
     }
 
     private static async Task<Results<Ok<CreditNotePreviewDto>, BadRequest<string>, NotFound>> Preview(

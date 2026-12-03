@@ -2,6 +2,13 @@
   "version": "2.0.0",
   "tasks": [
     {
+      "label": "docker: Angular hot reload",
+      "type": "shell",
+      "command": "powershell",
+      "args": ["-NoProfile", "-ExecutionPolicy", "Bypass", "-File", "${workspaceFolder}/scripts/dev-web.ps1"],
+      "problemMatcher": []
+    },
+    {
       "label": "docker: build changed + up",
       "type": "shell",
       "command": "powershell",

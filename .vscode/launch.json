@@ -2,6 +2,14 @@
   "version": "0.2.0",
   "configurations": [
     {
+      "name": "Angular: debug Chrome con hot reload",
+      "type": "chrome",
+      "request": "launch",
+      "preLaunchTask": "docker: Angular hot reload",
+      "url": "https://localhost:5019/",
+      "webRoot": "${workspaceFolder}/src/Mauw.Erp.Web"
+    },
+    {
       "name": "Docker: build modificati + up",
       "type": "node-terminal",
       "request": "launch",

@@ -13,7 +13,6 @@ import { OrderDetailComponent } from './pages/ordini/dettaglio/order-detail.comp
 // Fatturazione
 import { FattureComponent } from './pages/fatturazione/fatture/fatture.component';
 import { FatturaDettaglioComponent } from './pages/fatturazione/fatture/fattura-dettaglio.component';
-import { NotaCreditoComponent } from './pages/fatturazione/nota-credito/nota-credito.component';
 
 // DDT
 import { DdtElencoComponent } from './pages/ddt/elenco/ddt-elenco.component';
@@ -22,7 +21,6 @@ import { DdtDettaglioComponent } from './pages/ddt/dettaglio/ddt-dettaglio.compo
 
 // Magazzino
 import { MagazziniComponent } from './pages/magazzino/magazzini/magazzini.component';
-import { ProdottiComponent } from './pages/magazzino/prodotti/prodotti.component';
 import { MovimentiComponent } from './pages/magazzino/movimenti/movimenti.component';
 import { CategorieComponent } from './pages/magazzino/categorie/categorie.component';
 import { ColoriComponent } from './pages/magazzino/colori/colori.component';
@@ -81,7 +79,7 @@ export const routes: Routes = [
       // Fatturazione
       { path: 'fatturazione/fatture',      component: FattureComponent,     canActivate: [roleGuard], data: { roles: ['Admin', 'Sales', 'Accounting'] }, title: 'Fatture | Mauw ERP' },
       { path: 'fatturazione/fatture/:id', component: FatturaDettaglioComponent, canActivate: [roleGuard], data: { roles: ['Admin', 'Sales', 'Accounting'] }, title: 'Dettaglio Fattura | Mauw ERP' },
-      { path: 'fatturazione/nota-credito', component: NotaCreditoComponent, pathMatch: 'full', canActivate: [roleGuard], data: { roles: ['Admin', 'Sales', 'Accounting'] }, title: 'Nota Credito | Mauw ERP' },
+      { path: 'fatturazione/nota-credito', loadComponent: () => import('./pages/fatturazione/nota-credito/nota-credito.component').then(m => m.NotaCreditoComponent), pathMatch: 'full', canActivate: [roleGuard], data: { roles: ['Admin', 'Sales', 'Accounting'] }, title: 'Note di credito | Mauw ERP' },
       { path: 'fatturazione/nota-credito/:id', loadComponent: () => import('./pages/fatturazione/fatture/credit-note-detail.component').then(m => m.CreditNoteDetailComponent), canActivate: [roleGuard], data: { roles: ['Admin', 'Sales', 'Accounting'] }, title: 'Dettaglio Nota di Credito | Mauw ERP' },
 
       // DDT
@@ -92,7 +90,7 @@ export const routes: Routes = [
       // Magazzino
       { path: 'magazzino/spedizioni', component: ShipmentQueueComponent, canActivate: [roleGuard], data: { roles: ['Admin', 'Warehouse'] }, title: 'Ordini da Spedire | Mauw ERP' },
       { path: 'magazzino/magazzini',       component: MagazziniComponent,      canActivate: [roleGuard], data: { roles: ['Admin', 'Warehouse'] }, title: 'Magazzini | Mauw ERP' },
-      { path: 'magazzino/prodotti',        component: ProdottiComponent,       canActivate: [roleGuard], data: { roles: ['Admin', 'Warehouse'] }, title: 'Prodotti | Mauw ERP' },
+      { path: 'magazzino/prodotti',        loadComponent: () => import('./pages/magazzino/prodotti/prodotti.component').then(m => m.ProdottiComponent), canActivate: [roleGuard], data: { roles: ['Admin', 'Warehouse'] }, title: 'Prodotti | Mauw ERP' },
       { path: 'magazzino/movimenti',       component: MovimentiComponent,      canActivate: [roleGuard], data: { roles: ['Admin', 'Warehouse'] }, title: 'Movimenti | Mauw ERP' },
       { path: 'magazzino/inventario',      loadComponent: () => import('./pages/magazzino/inventario/inventario.component').then(m => m.InventarioComponent), canActivate: [roleGuard], data: { roles: ['Admin', 'Sales', 'Warehouse'] }, title: 'Inventario | Mauw ERP' },
       { path: 'magazzino/categorie',       component: CategorieComponent,      canActivate: [roleGuard], data: { roles: ['Admin', 'Warehouse'] }, title: 'Categorie | Mauw ERP' },

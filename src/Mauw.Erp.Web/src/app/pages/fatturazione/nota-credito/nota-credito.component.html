@@ -1,0 +1,119 @@
+<main class="mx-auto max-w-screen-2xl space-y-5 p-4 text-slate-800 sm:p-6">
+  <header>
+    <p class="mb-1 text-xs font-bold uppercase tracking-wider text-slate-500">Amministrazione</p>
+    <h1 class="m-0 text-3xl font-bold">Note di credito</h1>
+    <p class="mt-1 text-sm text-slate-500">Consulta le note emesse e il relativo stato di trasmissione allo SDI.</p>
+  </header>
+
+  <div *ngIf="errorMessage" role="alert" class="rounded-lg border border-red-300 bg-red-50 p-3 text-red-700">
+    {{ errorMessage }}
+  </div>
+
+  <section class="rounded-xl border border-slate-200 bg-white p-5 shadow-sm" aria-label="Elenco note di credito">
+    <div class="mb-4 grid gap-3 rounded-lg bg-slate-50 p-3 sm:grid-cols-2 lg:grid-cols-6">
+      <label class="text-sm font-semibold text-slate-700 lg:col-span-2">
+        Cerca nota, fattura o cliente
+        <input name="creditNoteSearch" [(ngModel)]="searchTerm" (ngModelChange)="onSearchChange()"
+          type="search" placeholder="Numero o cliente..."
+          class="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 font-normal focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/30" />
+      </label>
+      <label class="text-sm font-semibold text-slate-700">
+        Stato SDI
+        <select name="creditNoteSdiStatus" [(ngModel)]="sdiStatusFilter" (ngModelChange)="onFilterChange()"
+          class="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 font-normal focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/30">
+          <option value="">Tutti gli stati</option>
+          <option value="NotTransmitted">Non trasmesse</option>
+          <option value="Pending">In coda</option>
+          <option value="Transmitted">Trasmessa</option>
+          <option value="Accepted">Accettata</option>
+        </select>
+      </label>
+      <label class="text-sm font-semibold text-slate-700">
+        Data da
+        <input name="dateFrom" type="date" [(ngModel)]="dateFrom" (ngModelChange)="onFilterChange()"
+          class="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 font-normal focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/30" />
+      </label>
+      <label class="text-sm font-semibold text-slate-700">
+        Data a
+        <input name="dateTo" type="date" [(ngModel)]="dateTo" (ngModelChange)="onFilterChange()"
+          class="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 font-normal focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/30" />
+      </label>
+      <div class="flex items-end justify-end lg:col-span-6">
+        <button type="button" (click)="clearFilters()"
+          class="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-100">
+          Azzera filtri
+        </button>
+      </div>
+    </div>
+
+    <div *ngIf="loading && creditNotes.length === 0" role="status" aria-live="polite"
+      class="p-8 text-center text-slate-500">Caricamento note di credito…</div>
+
+    <div class="overflow-x-auto">
+      <table *ngIf="!loading || creditNotes.length > 0" class="w-full min-w-[1200px] text-sm">
+        <thead class="border-b bg-slate-50">
+          <tr class="text-left text-slate-600">
+            <th appSortHeader="creditNoteNumber" [activeSortBy]="sortBy" [sortDescending]="sortDescending"
+              (sortChange)="onSortChange($event)" class="px-3 py-3">Numero</th>
+            <th appSortHeader="relatedInvoiceNumber" [activeSortBy]="sortBy" [sortDescending]="sortDescending"
+              (sortChange)="onSortChange($event)" class="px-3 py-3">Fattura</th>
+            <th appSortHeader="contactName" [activeSortBy]="sortBy" [sortDescending]="sortDescending"
+              (sortChange)="onSortChange($event)" class="px-3 py-3">Cliente</th>
+            <th appSortHeader="creditNoteDate" [activeSortBy]="sortBy" [sortDescending]="sortDescending"
+              (sortChange)="onSortChange($event)" class="px-3 py-3">Data</th>
+            <th appSortHeader="reason" [activeSortBy]="sortBy" [sortDescending]="sortDescending"
+              (sortChange)="onSortChange($event)" class="px-3 py-3">Causale</th>
+            <th appSortHeader="sdiStatus" [activeSortBy]="sortBy" [sortDescending]="sortDescending"
+              (sortChange)="onSortChange($event)" class="px-3 py-3">Stato SDI</th>
+            <th appSortHeader="taxableTotal" [activeSortBy]="sortBy" [sortDescending]="sortDescending"
+              (sortChange)="onSortChange($event)" class="px-3 py-3 text-right">Imponibile</th>
+            <th appSortHeader="vatTotal" [activeSortBy]="sortBy" [sortDescending]="sortDescending"
+              (sortChange)="onSortChange($event)" class="px-3 py-3 text-right">IVA</th>
+            <th appSortHeader="grossTotal" [activeSortBy]="sortBy" [sortDescending]="sortDescending"
+              (sortChange)="onSortChange($event)" class="px-3 py-3 text-right">Totale</th>
+            <th appSortHeader="remainingCredit" [activeSortBy]="sortBy" [sortDescending]="sortDescending"
+              (sortChange)="onSortChange($event)" class="px-3 py-3 text-right">Credito residuo</th>
+            <th class="px-3 py-3">Azioni</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr *ngFor="let note of creditNotes" class="border-b hover:bg-amber-50/50">
+            <td class="px-3 py-3 font-mono font-semibold text-slate-900">
+              <span class="mr-2 rounded-full bg-amber-100 px-2 py-1 text-[10px] font-bold text-amber-800">Nota di credito TD04</span>
+              {{ note.creditNoteNumber }}
+            </td>
+            <td class="px-3 py-3">
+              <a [routerLink]="['/fatturazione/fatture', note.invoiceId]"
+                [attr.aria-label]="'Apri fattura ' + note.relatedInvoiceNumber"
+                class="font-medium text-blue-700 hover:underline">{{ note.relatedInvoiceNumber }}</a>
+            </td>
+            <td class="px-3 py-3">{{ note.contactName }}</td>
+            <td class="px-3 py-3">{{ note.creditNoteDate | date:'dd/MM/yyyy' }}</td>
+            <td class="px-3 py-3">{{ reasonLabel(note.reason) }}</td>
+            <td class="px-3 py-3">
+              <span [class]="'rounded-full px-2 py-1 text-xs font-medium ' + statusClass(note.sdiStatus)">
+                {{ statusLabel(note.sdiStatus) }}
+              </span>
+            </td>
+            <td class="px-3 py-3 text-right tabular-nums">{{ note.taxableTotal | currency:'EUR':'symbol':'1.2-2':'it-IT' }}</td>
+            <td class="px-3 py-3 text-right tabular-nums">{{ note.vatTotal | currency:'EUR':'symbol':'1.2-2':'it-IT' }}</td>
+            <td class="px-3 py-3 text-right font-semibold tabular-nums">{{ note.grossTotal | currency:'EUR':'symbol':'1.2-2':'it-IT' }}</td>
+            <td class="px-3 py-3 text-right tabular-nums">{{ note.remainingCredit | currency:'EUR':'symbol':'1.2-2':'it-IT' }}</td>
+            <td class="px-3 py-3">
+              <button type="button" (click)="openCreditNote(note.id)"
+                class="inline-flex h-7 items-center rounded-lg border border-amber-200 bg-amber-50 px-3 text-xs font-semibold text-amber-800 transition hover:bg-amber-100">
+                Dettaglio
+              </button>
+            </td>
+          </tr>
+          <tr *ngIf="!loading && creditNotes.length === 0">
+            <td colspan="11" class="p-8 text-center text-slate-500">Nessun risultato trovato.</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <app-pagination *ngIf="totalCount > 0" [page]="currentPage" [pageSize]="pageSize"
+      [totalCount]="totalCount" (pageChange)="goToPage($event)" (pageSizeChange)="onPageSizeChange($event)" />
+  </section>
+</main>

@@ -15,6 +15,7 @@ import { PaginationComponent } from '../../../shared/pagination/pagination.compo
 import { SortHeaderDirective } from '../../../shared/sort-header/sort-header.directive';
 import { SortChange } from '../../../models/pagination.model';
 import { AddActionButtonComponent } from '../../../shared/add-action-button/add-action-button.component';
+import { TableActionButtonComponent } from '../../../shared/table-action-button/table-action-button.component';
 import {
   ProductDto, PageResponse, ColorDto, SizeDto, CategoryDto, CollectionDto, MaterialDto,
   CreateProductRequest, CreateProductVariantRequest, ProductVariantDto
@@ -34,37 +35,60 @@ interface PriceFeedback {
   standalone: true,
   imports: [
     CommonModule, FormsModule, RouterLink, ConfirmDeleteModalComponent, ProductImageGalleryComponent,
-    PaginationComponent, SortHeaderDirective, AddActionButtonComponent
+    PaginationComponent, SortHeaderDirective, AddActionButtonComponent, TableActionButtonComponent
   ],
   template: `
-    <div class="p-6">
-      <div class="flex justify-between items-center mb-6">
-        <h1 class="text-3xl font-bold">Prodotti</h1>
+    <div class="mx-auto max-w-screen-2xl space-y-5 px-4 py-6 text-slate-800 sm:px-6">
+      <header class="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+        <div>
+          <p class="mb-1 text-xs font-bold uppercase tracking-wider text-slate-500">Catalogo</p>
+          <h1 class="text-3xl font-bold">Prodotti</h1>
+          <p class="mt-1 text-sm text-slate-500">Consulta e gestisci i prodotti e le relative varianti.</p>
+        </div>
         <app-add-action-button label="Nuovo prodotto" (activated)="openNewProductModal()"></app-add-action-button>
+      </header>
+
+      <section class="rounded-xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5" aria-label="Ricerca prodotti">
+        <label for="product-search" class="mb-2 block text-sm font-semibold text-slate-700">Cerca prodotti</label>
+        <div class="flex flex-col gap-3 sm:flex-row">
+          <input id="product-search" [(ngModel)]="searchTerm" (keyup.enter)="search()" type="search"
+            [disabled]="loading" placeholder="Cerca per nome o codice a barre"
+            class="min-h-10 w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 shadow-sm placeholder:text-slate-400 focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary disabled:cursor-not-allowed disabled:bg-slate-100 disabled:text-slate-500" />
+          <button type="button" [disabled]="loading" (click)="search()"
+            class="min-h-10 rounded-md bg-primary px-5 py-2 text-sm font-semibold text-white shadow-sm transition hover:bg-blue-700 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:cursor-not-allowed disabled:opacity-50">
+            Cerca
+          </button>
+        </div>
+      </section>
+
+      <div *ngIf="error" role="alert"
+        class="rounded-lg border border-red-300 bg-red-50 p-4 text-sm text-red-800">{{ error }}</div>
+      <div *ngIf="loading" role="status" aria-live="polite"
+        class="flex items-center gap-2 text-sm font-medium text-slate-600">
+        <svg aria-hidden="true" focusable="false" class="h-4 w-4 animate-spin" viewBox="0 0 24 24" fill="none">
+          <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4" />
+          <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 0 1 8-8v4a4 4 0 0 0-4 4H4Z" />
+        </svg>
+        Caricamento prodotti…
       </div>
 
-      <div class="mb-6">
-        <input [(ngModel)]="searchTerm" (keyup.enter)="search()" type="text"
-          placeholder="Cerca per nome o barcode..."
-          class="w-full px-4 py-2 border rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500" />
-      </div>
-
-      <div class="bg-white rounded-lg shadow overflow-hidden">
-        <table class="w-full">
-          <thead class="bg-gray-100 border-b">
+      <section class="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm" aria-label="Elenco prodotti">
+        <div class="overflow-x-auto">
+        <table class="w-full min-w-[900px]">
+          <thead class="border-b border-slate-200 bg-slate-50">
             <tr>
-              <th class="px-4 py-3 text-left text-sm font-semibold w-20">Img</th>
-              <th appSortHeader="barcode" [activeSortBy]="sortBy" [sortDescending]="sortDescending" (sortChange)="onSortChange($event)" class="px-6 py-3 text-left text-sm font-semibold">Barcode</th>
-              <th appSortHeader="name" [activeSortBy]="sortBy" [sortDescending]="sortDescending" (sortChange)="onSortChange($event)" class="px-6 py-3 text-left text-sm font-semibold">Nome Prodotto</th>
-              <th appSortHeader="supplierCode" [activeSortBy]="sortBy" [sortDescending]="sortDescending" (sortChange)="onSortChange($event)" class="px-6 py-3 text-left text-sm font-semibold">Fornitore Codice</th>
-              <th appSortHeader="variants" [activeSortBy]="sortBy" [sortDescending]="sortDescending" (sortChange)="onSortChange($event)" class="px-6 py-3 text-left text-sm font-semibold">Varianti</th>
-              <th *ngIf="canSeeCosts" appSortHeader="purchaseCost" [activeSortBy]="sortBy" [sortDescending]="sortDescending" (sortChange)="onSortChange($event)" class="px-6 py-3 text-left text-sm font-semibold">Prezzo Acquisto</th>
-              <th appSortHeader="sellingPrice" [activeSortBy]="sortBy" [sortDescending]="sortDescending" (sortChange)="onSortChange($event)" class="px-6 py-3 text-left text-sm font-semibold">Vendita netta (EUR)</th>
-              <th class="px-6 py-3 text-left text-sm font-semibold">Azioni</th>
+              <th scope="col" class="w-20 px-4 py-3 text-left text-xs font-bold uppercase tracking-wide text-slate-600">Immagine</th>
+              <th scope="col" appSortHeader="barcode" [activeSortBy]="sortBy" [sortDescending]="sortDescending" (sortChange)="onSortChange($event)" class="px-5 py-3 text-left text-xs font-bold uppercase tracking-wide text-slate-600">Codice a barre</th>
+              <th scope="col" appSortHeader="name" [activeSortBy]="sortBy" [sortDescending]="sortDescending" (sortChange)="onSortChange($event)" class="px-5 py-3 text-left text-xs font-bold uppercase tracking-wide text-slate-600">Prodotto</th>
+              <th scope="col" appSortHeader="supplierCode" [activeSortBy]="sortBy" [sortDescending]="sortDescending" (sortChange)="onSortChange($event)" class="px-5 py-3 text-left text-xs font-bold uppercase tracking-wide text-slate-600">Codice fornitore</th>
+              <th scope="col" appSortHeader="variants" [activeSortBy]="sortBy" [sortDescending]="sortDescending" (sortChange)="onSortChange($event)" class="px-5 py-3 text-right text-xs font-bold uppercase tracking-wide text-slate-600">Varianti</th>
+              <th scope="col" *ngIf="canSeeCosts" appSortHeader="purchaseCost" [activeSortBy]="sortBy" [sortDescending]="sortDescending" (sortChange)="onSortChange($event)" class="px-5 py-3 text-right text-xs font-bold uppercase tracking-wide text-slate-600">Costo acquisto</th>
+              <th scope="col" appSortHeader="sellingPrice" [activeSortBy]="sortBy" [sortDescending]="sortDescending" (sortChange)="onSortChange($event)" class="px-5 py-3 text-right text-xs font-bold uppercase tracking-wide text-slate-600">Vendita netta</th>
+              <th scope="col" class="px-5 py-3 text-center text-xs font-bold uppercase tracking-wide text-slate-600">Azioni</th>
             </tr>
           </thead>
           <tbody>
-            <tr *ngFor="let product of products" class="border-b hover:bg-gray-50">
+            <tr *ngFor="let product of products" class="border-b border-slate-100 transition-colors hover:bg-slate-50">
 
               <!-- Cella immagine cliccabile -->
               <td class="px-4 py-3">
@@ -82,18 +106,18 @@ interface PriceFeedback {
                 </div>
               </td>
 
-              <td class="px-6 py-3 text-sm">{{ product.barcode }}</td>
-              <td class="px-6 py-3 text-sm">{{ product.name }}</td>
-              <td class="px-6 py-3 text-sm">{{ product.supplierCode }}</td>
-              <td class="px-6 py-3 text-sm">
-                <span class="bg-blue-100 text-blue-800 px-2 py-1 rounded">{{ product.variants.length }}</span>
+              <td class="px-5 py-3 text-sm text-slate-700">{{ product.barcode }}</td>
+              <td class="px-5 py-3 text-sm font-medium text-slate-900">{{ product.name }}</td>
+              <td class="px-5 py-3 text-sm text-slate-600">{{ product.supplierCode || '—' }}</td>
+              <td class="px-5 py-3 text-right text-sm tabular-nums text-slate-700">
+                <span class="inline-flex min-w-8 justify-center rounded-full bg-blue-50 px-2 py-1 text-xs font-semibold text-blue-700">{{ product.variants.length }}</span>
               </td>
-              <td *ngIf="canSeeCosts" class="px-6 py-3 text-sm">
+              <td *ngIf="canSeeCosts" class="px-5 py-3 text-right text-sm tabular-nums text-slate-700">
                 <span *ngIf="product.variants.length > 0">
                   {{ costLabel(product.variants[0].purchaseCost) }}
                 </span>
               </td>
-              <td class="px-6 py-3 text-sm space-x-2">
+              <td class="space-y-1 px-5 py-3 text-right text-sm tabular-nums text-slate-700">
                 <ng-container *ngIf="sellingPriceRange(product) as range">
                   <span *ngIf="range.min != null && range.min === range.max">&euro;{{ range.min | number:'1.2-8' }}</span>
                   <span *ngIf="range.min != null && range.min !== range.max">Da &euro;{{ range.min | number:'1.2-8' }} a &euro;{{ range.max | number:'1.2-8' }}</span>
@@ -101,31 +125,45 @@ interface PriceFeedback {
                   <span *ngIf="range.empty" class="text-gray-500">Nessuna variante</span>
                 </ng-container>
               </td>
-              <td class="px-6 py-3 text-sm space-x-2">
-                <button (click)="editProduct(product)" class="text-blue-600 hover:text-blue-800 underline">Modifica</button>
-                <button (click)="deleteProduct(product.id)" class="text-red-600 hover:text-red-800 underline">Elimina</button>
+              <td class="px-5 py-3">
+                <div class="flex justify-center gap-2">
+                  <app-table-action-button action="edit" [label]="'Modifica prodotto ' + product.name"
+                    [disabled]="loading" (activated)="editProduct(product)">
+                  </app-table-action-button>
+                  <app-table-action-button action="delete" [label]="'Elimina prodotto ' + product.name"
+                    [disabled]="loading" (activated)="askDelete(product.id, 'product')">
+                  </app-table-action-button>
+                </div>
               </td>
             </tr>
-            <tr *ngIf="products.length === 0">
-              <td [attr.colspan]="canSeeCosts ? 8 : 7" class="px-6 py-8 text-center text-gray-500">Nessun prodotto trovato</td>
+            <tr *ngIf="!loading && products.length === 0">
+              <td [attr.colspan]="canSeeCosts ? 8 : 7" class="px-6 py-12 text-center">
+                <p class="font-semibold text-slate-700">Nessun risultato trovato</p>
+                <p class="mt-1 text-sm text-slate-500">Prova a modificare i termini di ricerca.</p>
+              </td>
             </tr>
           </tbody>
         </table>
-      </div>
+        </div>
 
-      <app-pagination [page]="currentPage" [pageSize]="pageSize" [totalCount]="totalCount"
-        (pageChange)="goToPage($event)" (pageSizeChange)="onPageSizeChange($event)">
-      </app-pagination>
-
-      <div *ngIf="loading" class="text-center text-gray-500 mt-4">Caricamento...</div>
-      <div *ngIf="error" class="bg-red-100 text-red-800 p-4 rounded mt-4">{{ error }}</div>
+        <div *ngIf="totalCount > 0" class="border-t border-slate-200 px-4 pb-4">
+          <app-pagination [page]="currentPage" [pageSize]="pageSize" [totalCount]="totalCount"
+            (pageChange)="goToPage($event)" (pageSizeChange)="onPageSizeChange($event)">
+          </app-pagination>
+        </div>
+      </section>
 
       <!-- ===== Modal Crea/Modifica Prodotto ===== -->
-      <div *ngIf="showModal" class="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">
-        <div class="bg-white rounded-lg shadow-lg max-w-4xl w-full max-h-[90vh] flex flex-col">
-          <div class="sticky top-0 bg-white border-b p-6 flex justify-between items-center flex-shrink-0">
-            <h2 class="text-2xl font-bold">{{ editingProductId ? 'Modifica Prodotto' : 'Nuovo Prodotto' }}</h2>
-            <button (click)="closeModal()" class="text-gray-500 hover:text-gray-700 text-2xl">x</button>
+      <div *ngIf="showModal" class="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-slate-950/60 p-3 sm:items-center sm:p-4">
+        <div class="my-auto flex max-h-[calc(100vh-1.5rem)] w-full max-w-5xl flex-col overflow-hidden rounded-xl bg-white shadow-2xl sm:max-h-[90vh]">
+          <div class="sticky top-0 flex flex-shrink-0 items-center justify-between border-b border-slate-200 bg-white p-4 sm:p-6">
+            <h2 class="text-xl font-bold text-slate-900 sm:text-2xl">{{ editingProductId ? 'Modifica prodotto' : 'Nuovo prodotto' }}</h2>
+            <button type="button" aria-label="Chiudi finestra prodotto" title="Chiudi"
+              (click)="closeModal()" class="rounded-md p-2 text-slate-500 hover:bg-slate-100 hover:text-slate-800 focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary">
+              <svg aria-hidden="true" focusable="false" viewBox="0 0 24 24" class="h-5 w-5" fill="none" stroke="currentColor" stroke-width="2">
+                <path stroke-linecap="round" d="m6 6 12 12M18 6 6 18" />
+              </svg>
+            </button>
           </div>
 
           <!-- Tab Navigation -->
@@ -152,7 +190,7 @@ interface PriceFeedback {
             </button>
           </div>
 
-          <div class="flex-1 overflow-y-auto p-6">
+          <div class="flex-1 overflow-y-auto p-4 sm:p-6">
             <!-- TAB: Details -->
             <div *ngIf="activeTab === 'details'" class="space-y-4">
               <label class="block">
@@ -163,107 +201,107 @@ interface PriceFeedback {
               <p class="text-sm text-gray-500" *ngIf="formData.hasVariants">
                 Il prezzo si imposta sulle singole varianti, anche per colore singolo e taglia unica.
               </p>
-              <div class="grid grid-cols-2 gap-4">
+              <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
                 <div>
-                  <label class="block text-sm font-medium mb-1">Barcode *</label>
+                  <label class="mb-1 block text-sm font-medium text-slate-700">Codice a barre *</label>
                   <input [(ngModel)]="formData.barcode" type="text"
-                    class="w-full px-3 py-2 border rounded focus:outline-none focus:ring-2 focus:ring-blue-500" />
+                    class="w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 shadow-sm focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary disabled:cursor-not-allowed disabled:bg-slate-100 disabled:text-slate-500" />
                 </div>
                 <div>
-                  <label class="block text-sm font-medium mb-1">Nome Prodotto *</label>
+                  <label class="mb-1 block text-sm font-medium text-slate-700">Nome prodotto *</label>
                   <input [(ngModel)]="formData.name" type="text"
-                    class="w-full px-3 py-2 border rounded focus:outline-none focus:ring-2 focus:ring-blue-500" />
+                    class="w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 shadow-sm focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary disabled:cursor-not-allowed disabled:bg-slate-100 disabled:text-slate-500" />
                 </div>
                 <div>
-                  <label class="block text-sm font-medium mb-1">Codice Fornitore</label>
+                  <label class="mb-1 block text-sm font-medium text-slate-700">Codice fornitore</label>
                   <input [(ngModel)]="formData.supplierCode" type="text"
-                    class="w-full px-3 py-2 border rounded focus:outline-none focus:ring-2 focus:ring-blue-500" />
+                    class="w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 shadow-sm focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary disabled:cursor-not-allowed disabled:bg-slate-100 disabled:text-slate-500" />
                 </div>
                 <div *ngIf="!formData.hasVariants">
-                  <label class="block text-sm font-medium mb-1">Prezzo di vendita (IVA esclusa)</label>
+                  <label class="mb-1 block text-sm font-medium text-slate-700">Prezzo di vendita netto</label>
                   <input aria-label="Prezzo vendita prodotto netto" [disabled]="calculatingPrice"
                     [(ngModel)]="formData.sellingPrice" type="number" step="0.00000001" min="0"
-                    class="w-full px-3 py-2 border rounded focus:outline-none focus:ring-2 focus:ring-blue-500" />
+                    class="w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-right text-sm tabular-nums text-slate-900 shadow-sm focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary disabled:cursor-not-allowed disabled:bg-slate-100 disabled:text-slate-500" />
                   <button *ngIf="canCalculateFromCost" type="button" (click)="calculateFromCost('product')"
                     [disabled]="calculatingPrice" aria-label="Calcola prezzo prodotto da costo"
-                    class="text-blue-600 text-sm disabled:opacity-50">
-                    {{ calculatingPrice ? 'Calcolo...' : 'Calcola da costo' }}
+                    class="mt-2 text-sm font-semibold text-primary hover:underline disabled:cursor-not-allowed disabled:opacity-50">
+                    {{ calculatingPrice ? 'Calcolo in corso…' : 'Calcola da costo' }}
                   </button>
                   <ng-container *ngTemplateOutlet="priceFeedbackTpl; context: { target: 'product' }"></ng-container>
                   <p class="text-xs text-gray-500">Si salva solo il prezzo netto.</p>
                 </div>
                 <div *ngIf="canSeeCosts || !editingProductId">
-                  <label class="block text-sm font-medium mb-1">Prezzo Base Fornitore *</label>
+                  <label class="mb-1 block text-sm font-medium text-slate-700">Prezzo base fornitore *</label>
                   <input [(ngModel)]="formData.basePurchaseCost" type="number" step="0.01" min="0"
-                    class="w-full px-3 py-2 border rounded focus:outline-none focus:ring-2 focus:ring-blue-500" />
+                    class="w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-right text-sm tabular-nums text-slate-900 shadow-sm focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary disabled:cursor-not-allowed disabled:bg-slate-100 disabled:text-slate-500" />
                 </div>
                 <div>
-                  <label class="block text-sm font-medium mb-1">VAT Rate (%)</label>
+                  <label class="mb-1 block text-sm font-medium text-slate-700">Aliquota IVA (%)</label>
                   <input [(ngModel)]="formData.vatRate" type="number" step="0.01"
-                    class="w-full px-3 py-2 border rounded focus:outline-none focus:ring-2 focus:ring-blue-500" />
+                    class="w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-right text-sm tabular-nums text-slate-900 shadow-sm focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary disabled:cursor-not-allowed disabled:bg-slate-100 disabled:text-slate-500" />
                 </div>
               </div>
 
-              <div class="grid grid-cols-2 gap-4 pt-4">
+              <div class="grid grid-cols-1 gap-4 border-t border-slate-200 pt-4 sm:grid-cols-2">
                 <div>
-                  <label class="block text-sm font-medium mb-1">Categoria</label>
+                  <label class="mb-1 block text-sm font-medium text-slate-700">Categoria</label>
                   <select [(ngModel)]="formData.categoryId"
-                    class="w-full px-3 py-2 border rounded focus:outline-none focus:ring-2 focus:ring-blue-500">
+                    class="w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 shadow-sm focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary disabled:cursor-not-allowed disabled:bg-slate-100 disabled:text-slate-500">
                     <option value="">-- Seleziona categoria --</option>
                     <option *ngFor="let cat of categories" [value]="cat.id">{{ cat.name }}</option>
                   </select>
                 </div>
                 <div>
-                  <label class="block text-sm font-medium mb-1">Collezione</label>
+                  <label class="mb-1 block text-sm font-medium text-slate-700">Collezione</label>
                   <select [(ngModel)]="formData.collectionId"
-                    class="w-full px-3 py-2 border rounded focus:outline-none focus:ring-2 focus:ring-blue-500">
+                    class="w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 shadow-sm focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary disabled:cursor-not-allowed disabled:bg-slate-100 disabled:text-slate-500">
                     <option value="">-- Seleziona collezione --</option>
                     <option *ngFor="let col of collections" [value]="col.id">{{ col.name }}</option>
                   </select>
                 </div>
-                <div class="col-span-2">
-                  <label class="block text-sm font-medium mb-1">Materiale</label>
+                <div class="sm:col-span-2">
+                  <label class="mb-1 block text-sm font-medium text-slate-700">Materiale</label>
                   <select [(ngModel)]="formData.materialId"
-                    class="w-full px-3 py-2 border rounded focus:outline-none focus:ring-2 focus:ring-blue-500">
+                    class="w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 shadow-sm focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary disabled:cursor-not-allowed disabled:bg-slate-100 disabled:text-slate-500">
                     <option value="">-- Seleziona materiale --</option>
                     <option *ngFor="let mat of materials" [value]="mat.id">{{ mat.name }}</option>
                   </select>
                 </div>
               </div>
 
-              <div *ngIf="formError" class="bg-red-100 text-red-800 p-3 rounded text-sm">{{ formError }}</div>
+              <div *ngIf="formError" role="alert" class="rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-800">{{ formError }}</div>
             </div>
 
             <!-- TAB: Variants -->
             <div *ngIf="activeTab === 'variants'" class="space-y-6">
               <!-- Variant Table -->
               <div>
-                <h3 class="text-lg font-semibold mb-4">Varianti Esistenti</h3>
+                <h3 class="mb-4 text-lg font-semibold text-slate-900">Varianti esistenti</h3>
                 <div *ngIf="loadingVariants" class="text-center text-gray-500 py-4">Caricamento...</div>
-                <div *ngIf="!loadingVariants && productVariants.length === 0" class="text-center text-gray-500 py-4">
+                <div *ngIf="!loadingVariants && productVariants.length === 0" class="rounded-lg border border-dashed border-slate-300 py-8 text-center text-sm text-slate-500">
                   Nessuna variante. Aggiungi la prima variante qui sotto.
                 </div>
-                <div *ngIf="!loadingVariants && productVariants.length > 0" class="bg-white rounded border overflow-hidden">
-                  <table class="w-full text-sm">
-                    <thead class="bg-gray-100 border-b">
+                <div *ngIf="!loadingVariants && productVariants.length > 0" class="overflow-x-auto rounded-lg border border-slate-200">
+                  <table class="w-full min-w-[980px] text-sm">
+                    <thead class="border-b border-slate-200 bg-slate-50">
                       <tr>
-                        <th class="px-4 py-3 text-left font-medium">Colore</th>
-                        <th class="px-4 py-3 text-left font-medium">Taglia</th>
-                        <th class="px-4 py-3 text-left font-medium">Codice fornitore</th>
-                        <th class="px-4 py-3 text-left font-medium">Barcode</th>
-                        <th class="px-4 py-3 text-left font-medium">{{ canSeeCosts ? 'Costo Acquisto' : 'Prezzo vendita' }}</th>
-                        <th class="px-4 py-3 text-left font-medium">Peso (g)</th>
-                        <th class="px-4 py-3 text-center font-medium">Azioni</th>
+                        <th class="px-4 py-3 text-left text-xs font-bold uppercase tracking-wide text-slate-600">Colore</th>
+                        <th class="px-4 py-3 text-left text-xs font-bold uppercase tracking-wide text-slate-600">Taglia</th>
+                        <th class="px-4 py-3 text-left text-xs font-bold uppercase tracking-wide text-slate-600">Codice fornitore</th>
+                        <th class="px-4 py-3 text-left text-xs font-bold uppercase tracking-wide text-slate-600">Codice a barre</th>
+                        <th class="px-4 py-3 text-right text-xs font-bold uppercase tracking-wide text-slate-600">{{ canSeeCosts ? 'Costo acquisto' : 'Prezzo vendita' }}</th>
+                        <th class="px-4 py-3 text-right text-xs font-bold uppercase tracking-wide text-slate-600">Peso (g)</th>
+                        <th class="px-4 py-3 text-center text-xs font-bold uppercase tracking-wide text-slate-600">Azioni</th>
                       </tr>
                     </thead>
                     <tbody>
-                      <tr *ngFor="let variant of productVariants" 
+                      <tr *ngFor="let variant of productVariants"
                         [class.bg-yellow-50]="editingVariantId === variant.id"
-                        class="border-b hover:bg-gray-50">
+                        class="border-b border-slate-100 hover:bg-slate-50">
                         
                         <!-- Normal mode: display data -->
                         <ng-container *ngIf="editingVariantId !== variant.id">
-                          <td class="px-4 py-3">
+                          <td class="px-4 py-3 text-right tabular-nums">
                             <div class="flex gap-2 items-center">
                               <div class="w-5 h-5 rounded border" [style.backgroundColor]="getColorHtml(variant.colorId)"></div>
                               <span>{{ getColorName(variant.colorId) }}</span>
@@ -277,20 +315,18 @@ interface PriceFeedback {
                             <div class="text-blue-700" *ngIf="variant.sellingPrice != null">Vendita netta: &euro;{{ variant.sellingPrice | number:'1.2-8' }}</div>
                             <div class="text-red-700" *ngIf="variant.sellingPrice == null">Prezzo da completare</div>
                           </td>
-                          <td class="px-4 py-3 text-gray-500">{{ variant.weightGrams != null ? (variant.weightGrams + ' g') : '—' }}</td>
-                          <td class="px-4 py-3 text-center space-x-2">
-                            <button
-                              (click)="startEditVariant(variant)"
-                              class="text-blue-600 hover:text-blue-800 text-sm">
-                              Modifica
-                            </button>
-                            <button
-                              *ngIf="formData.hasVariants"
-                              (click)="askDelete(variant.id, 'variant')"
-                              [disabled]="deletingVariantId === variant.id"
-                              class="text-red-600 hover:text-red-800 text-sm disabled:opacity-50">
-                              {{ deletingVariantId === variant.id ? 'Eliminando...' : 'Elimina' }}
-                            </button>
+                          <td class="px-4 py-3 text-right tabular-nums text-slate-500">{{ variant.weightGrams != null ? (variant.weightGrams + ' g') : '—' }}</td>
+                          <td class="px-4 py-3">
+                            <div class="flex justify-center gap-2">
+                              <app-table-action-button action="edit" [label]="'Modifica variante ' + variant.barcode"
+                                [disabled]="savingVariantEdit || deletingVariantId === variant.id"
+                                (activated)="startEditVariant(variant)">
+                              </app-table-action-button>
+                              <app-table-action-button *ngIf="formData.hasVariants" action="delete"
+                                [label]="'Elimina variante ' + variant.barcode"
+                                [disabled]="deletingVariantId === variant.id" (activated)="askDelete(variant.id, 'variant')">
+                              </app-table-action-button>
+                            </div>
                           </td>
                         </ng-container>
 
@@ -298,7 +334,7 @@ interface PriceFeedback {
                         <ng-container *ngIf="editingVariantId === variant.id">
                           <td class="px-4 py-3">
                             <select [(ngModel)]="editingVariantForm.colorId"
-                              class="w-full px-2 py-1 border rounded text-sm focus:outline-none focus:ring-2 focus:ring-blue-500">
+                              class="w-full rounded-md border border-slate-300 bg-white px-2 py-1.5 text-sm text-slate-900 focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary">
                               <option value="">-- N/A --</option>
                               <option *ngFor="let color of colors" [value]="color.id">
                                 {{ color.name }}
@@ -307,7 +343,7 @@ interface PriceFeedback {
                           </td>
                           <td class="px-4 py-3">
                             <select [(ngModel)]="editingVariantForm.sizeId"
-                              class="w-full px-2 py-1 border rounded text-sm focus:outline-none focus:ring-2 focus:ring-blue-500">
+                              class="w-full rounded-md border border-slate-300 bg-white px-2 py-1.5 text-sm text-slate-900 focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary">
                               <option value="">-- N/A --</option>
                               <option *ngFor="let size of sizes" [value]="size.id">
                                 {{ size.name }}
@@ -317,30 +353,30 @@ interface PriceFeedback {
                           <td class="px-4 py-3">
                             <input [(ngModel)]="editingVariantForm.supplierCode" type="text" maxlength="100"
                               aria-label="Codice fornitore variante"
-                              class="w-full px-2 py-1 border rounded text-sm focus:outline-none focus:ring-2 focus:ring-blue-500" />
+                              class="w-full rounded-md border border-slate-300 bg-white px-2 py-1.5 text-sm focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary" />
                           </td>
                           <td class="px-4 py-3">
                             <input [(ngModel)]="editingVariantForm.barcode" type="text"
-                              class="w-full px-2 py-1 border rounded text-sm focus:outline-none focus:ring-2 focus:ring-blue-500" />
+                              class="w-full rounded-md border border-slate-300 bg-white px-2 py-1.5 text-sm focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary" />
                           </td>
                           <td class="px-4 py-3">
                             <input *ngIf="canSeeCosts" [(ngModel)]="editingVariantForm.purchaseCost" type="number" step="0.01"
                               aria-label="Costo acquisto variante"
-                              class="w-full px-2 py-1 border rounded text-sm focus:outline-none focus:ring-2 focus:ring-blue-500" />
-                            <label class="block text-xs mt-2">Prezzo vendita netto</label>
+                              class="w-full rounded-md border border-slate-300 bg-white px-2 py-1.5 text-right text-sm tabular-nums focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary" />
+                            <label class="mb-1 mt-2 block text-xs font-medium text-slate-700">Prezzo vendita netto</label>
                             <input aria-label="Prezzo vendita variante netto" [disabled]="calculatingPrice"
                               [(ngModel)]="editingVariantForm.sellingPrice" type="number" min="0" step="0.00000001"
-                              class="w-full border rounded" />
+                              class="w-full rounded-md border border-slate-300 bg-white px-2 py-1.5 text-right text-sm tabular-nums disabled:bg-slate-100" />
                             <button *ngIf="canCalculateFromCost" type="button" (click)="calculateFromCost('editVariant')"
                               [disabled]="calculatingPrice" aria-label="Calcola prezzo variante da costo"
-                              class="text-blue-600 text-xs disabled:opacity-50">
-                              {{ calculatingPrice ? 'Calcolo...' : 'Calcola da costo' }}
+                              class="mt-2 text-xs font-semibold text-primary hover:underline disabled:opacity-50">
+                              {{ calculatingPrice ? 'Calcolo in corso…' : 'Calcola da costo' }}
                             </button>
                             <ng-container *ngTemplateOutlet="priceFeedbackTpl; context: { target: 'editVariant' }"></ng-container>
                           </td>
                           <td class="px-4 py-3">
                             <input [(ngModel)]="editingVariantForm.weightGrams" type="number" step="1" min="0" placeholder="g"
-                              class="w-full px-2 py-1 border rounded text-sm focus:outline-none focus:ring-2 focus:ring-blue-500" />
+                              class="w-full rounded-md border border-slate-300 bg-white px-2 py-1.5 text-right text-sm tabular-nums focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary" />
                           </td>
                           <td class="px-4 py-3 text-center space-x-2">
                             <button
@@ -366,11 +402,11 @@ interface PriceFeedback {
               <div *ngIf="formData.hasVariants" class="border-t pt-6">
                 <h3 class="text-lg font-semibold mb-4">Aggiungi Nuova Variante</h3>
                 <div class="bg-gray-50 rounded p-4 space-y-4">
-                  <div class="grid grid-cols-2 gap-4">
+                  <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
                     <div>
-                      <label class="block text-sm font-medium mb-1">Colore *</label>
+                      <label class="mb-1 block text-sm font-medium text-slate-700">Colore *</label>
                       <select [(ngModel)]="newVariantForm.colorId"
-                        class="w-full px-3 py-2 border rounded focus:outline-none focus:ring-2 focus:ring-blue-500">
+                        class="w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary">
                         <option value="">-- Seleziona colore --</option>
                         <option *ngFor="let color of colors" [value]="color.id">
                           {{ color.name }}
@@ -383,48 +419,48 @@ interface PriceFeedback {
                       </div>
                     </div>
                     <div>
-                      <label class="block text-sm font-medium mb-1">Taglia *</label>
+                      <label class="mb-1 block text-sm font-medium text-slate-700">Taglia *</label>
                       <select [(ngModel)]="newVariantForm.sizeId"
-                        class="w-full px-3 py-2 border rounded focus:outline-none focus:ring-2 focus:ring-blue-500">
+                        class="w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary">
                         <option value="">-- Seleziona taglia --</option>
                         <option *ngFor="let size of sizes" [value]="size.id">{{ size.name }}</option>
                       </select>
                     </div>
                     <div>
-                      <label class="block text-sm font-medium mb-1">Codice fornitore variante</label>
+                      <label class="mb-1 block text-sm font-medium text-slate-700">Codice fornitore variante</label>
                       <input [(ngModel)]="newVariantForm.supplierCode" type="text" maxlength="100"
                         placeholder="Codice articolo indicato dal fornitore"
-                        class="w-full px-3 py-2 border rounded focus:outline-none focus:ring-2 focus:ring-blue-500" />
+                        class="w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-sm focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary" />
                     </div>
                     <div>
-                      <label class="block text-sm font-medium mb-1">Barcode *</label>
+                      <label class="mb-1 block text-sm font-medium text-slate-700">Codice a barre *</label>
                       <input [(ngModel)]="newVariantForm.barcode" type="text" placeholder="es. 1234567890"
-                        class="w-full px-3 py-2 border rounded focus:outline-none focus:ring-2 focus:ring-blue-500" />
+                        class="w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-sm focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary" />
                     </div>
                     <div>
-                      <label class="block text-sm font-medium mb-1">Costo Acquisto *</label>
-                      <input [(ngModel)]="newVariantForm.purchaseCost" type="number" step="0.01" placeholder="0.00"
-                        class="w-full px-3 py-2 border rounded focus:outline-none focus:ring-2 focus:ring-blue-500" />
+                      <label class="mb-1 block text-sm font-medium text-slate-700">Costo acquisto *</label>
+                      <input [(ngModel)]="newVariantForm.purchaseCost" type="number" step="0.01" placeholder="0,00"
+                        class="w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-right text-sm tabular-nums focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary" />
                     </div>
                     <div>
-                      <label class="block text-sm font-medium mb-1">Prezzo vendita variante (IVA esclusa)</label>
+                      <label class="mb-1 block text-sm font-medium text-slate-700">Prezzo di vendita netto</label>
                       <input aria-label="Nuovo prezzo vendita variante netto" [disabled]="calculatingPrice"
                         [(ngModel)]="newVariantForm.sellingPrice" type="number" min="0" step="0.00000001"
-                        class="w-full px-3 py-2 border rounded" />
+                        class="w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-right text-sm tabular-nums disabled:bg-slate-100" />
                       <button *ngIf="canCalculateFromCost" type="button" (click)="calculateFromCost('newVariant')"
                         [disabled]="calculatingPrice" aria-label="Calcola prezzo nuova variante da costo"
-                        class="text-blue-600 text-sm disabled:opacity-50">
-                        {{ calculatingPrice ? 'Calcolo...' : 'Calcola da costo' }}
+                        class="mt-2 text-sm font-semibold text-primary hover:underline disabled:opacity-50">
+                        {{ calculatingPrice ? 'Calcolo in corso…' : 'Calcola da costo' }}
                       </button>
                       <ng-container *ngTemplateOutlet="priceFeedbackTpl; context: { target: 'newVariant' }"></ng-container>
                     </div>
                     <div>
-                      <label class="block text-sm font-medium mb-1">Peso (grammi)</label>
+                      <label class="mb-1 block text-sm font-medium text-slate-700">Peso (grammi)</label>
                       <input [(ngModel)]="newVariantForm.weightGrams" type="number" step="1" min="0" placeholder="es. 350"
-                        class="w-full px-3 py-2 border rounded focus:outline-none focus:ring-2 focus:ring-blue-500" />
+                        class="w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-right text-sm tabular-nums focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary" />
                     </div>
                   </div>
-                  <div *ngIf="variantError" class="bg-red-100 text-red-800 p-3 rounded text-sm">{{ variantError }}</div>
+                  <div *ngIf="variantError" role="alert" class="rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-800">{{ variantError }}</div>
                   <app-add-action-button [label]="savingVariant ? 'Aggiunta variante in corso' : 'Aggiungi variante'"
                     [disabled]="savingVariant || calculatingPrice" (activated)="addVariant()">
                   </app-add-action-button>
@@ -446,11 +482,14 @@ interface PriceFeedback {
             </div>
           </div>
 
-          <div class="flex gap-3 justify-end border-t p-6 flex-shrink-0">
-            <button (click)="closeModal()" class="px-4 py-2 border rounded hover:bg-gray-50">Annulla</button>
-            <button (click)="saveProduct()" [disabled]="savingProduct || calculatingPrice"
-              class="bg-blue-600 hover:bg-blue-700 text-white px-4 py-2 rounded disabled:opacity-50">
-              {{ savingProduct ? 'Salvataggio...' : (editingProductId ? 'Salva' : 'Crea Prodotto') }}
+          <div class="flex flex-col-reverse gap-3 border-t border-slate-200 p-4 sm:flex-row sm:justify-end sm:p-6">
+            <button type="button" (click)="closeModal()"
+              class="rounded-md border border-slate-300 px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary sm:min-w-28">
+              Annulla
+            </button>
+            <button type="button" (click)="saveProduct()" [disabled]="savingProduct || calculatingPrice"
+              class="rounded-md bg-primary px-4 py-2 text-sm font-semibold text-white shadow-sm hover:bg-blue-700 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:cursor-not-allowed disabled:opacity-50 sm:min-w-36">
+              {{ savingProduct ? 'Salvataggio in corso…' : (editingProductId ? 'Salva' : 'Crea prodotto') }}
             </button>
           </div>
         </div>
